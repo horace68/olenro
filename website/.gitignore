@@ -1,0 +1,25 @@
+# dependencies
+/node_modules
+
+# next.js / build output
+/.next
+/out
+/.source
+/.wrangler
+next-env.d.ts
+*.tsbuildinfo
+
+# misc
+.DS_Store
+.env*
+!.env.example
+
+# Auto-synced from the parent olenro repository during predev / prebuild
+# (via scripts/sync-docs.ts + scripts/optimize-images.ts).
+/content/docs
+/content/CHANGELOG.md
+/public/docs-assets
+/public/partners
+/public/screenshots
+/public/tools
+/public/olenro-logo.svg

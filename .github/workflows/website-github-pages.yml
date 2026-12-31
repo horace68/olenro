@@ -1,0 +1,94 @@
+name: Deploy Website to GitHub Pages
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'website/**'
+      - 'docs/user-manual/**'
+      - 'assets/**'
+      - 'src/icons/extracted/**'
+      - 'CHANGELOG.md'
+      - '.github/workflows/website-github-pages.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: website-github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Website for GitHub Pages
+    runs-on: ubuntu-latest
+    outputs:
+      pages_enabled: ${{ steps.pages.outcome == 'success' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+        # Don't fail push/release runs with a red X if GitHub Pages hasn't been
+        # switched to "Source: GitHub Actions" in repository settings yet.
+        continue-on-error: ${{ github.event_name != 'workflow_dispatch' }}
+
+      - name: Notice when GitHub Pages is not enabled yet
+        if: steps.pages.outcome != 'success'
+        run: |
+          echo "::notice::GitHub Pages is not configured for GitHub Actions yet. Go to Settings -> Pages -> Build and deployment -> Source: 'GitHub Actions' to enable automatic GitHub Pages deployment."
+
+      - name: Setup pnpm
+        if: steps.pages.outcome == 'success'
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.12.3
+          run_install: false
+
+      - name: Setup Node.js
+        if: steps.pages.outcome == 'success'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          cache-dependency-path: website/pnpm-lock.yaml
+
+      - name: Install website dependencies
+        if: steps.pages.outcome == 'success'
+        working-directory: website
+        run: pnpm install --frozen-lockfile
+
+      - name: Build static export
+        if: steps.pages.outcome == 'success'
+        working-directory: website
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: pnpm build
+
+      - name: Upload Pages artifact
+        if: steps.pages.outcome == 'success'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/out
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: needs.build.outputs.pages_enabled == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

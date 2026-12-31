@@ -1,0 +1,41 @@
+{
+  "name": "olenro-website",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "sync-docs": "tsx scripts/sync-docs.ts",
+    "predev": "pnpm sync-docs && fumadocs-mdx",
+    "dev": "next dev",
+    "prebuild": "pnpm sync-docs && pnpm optimize-images && fumadocs-mdx",
+    "build": "next build",
+    "postbuild": "tsx scripts/fix-html-lang.ts",
+    "start": "next start",
+    "postinstall": "fumadocs-mdx",
+    "lint": "next lint",
+    "optimize-images": "tsx scripts/optimize-images.ts"
+  },
+  "dependencies": {
+    "@orama/orama": "3.1.18",
+    "fumadocs-core": "^16.9.3",
+    "fumadocs-mdx": "^15.0.10",
+    "fumadocs-ui": "^16.9.3",
+    "next": "^16.2.6",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/mdx": "^2.0.13",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "postcss": "^8.5.0",
+    "sharp": "^0.34.5",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "wrangler": "^4.96.0"
+  }
+}

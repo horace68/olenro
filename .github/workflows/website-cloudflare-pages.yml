@@ -1,0 +1,97 @@
+name: Deploy Website to Cloudflare Pages
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'website/**'
+      - 'docs/user-manual/**'
+      - 'assets/**'
+      - 'src/icons/extracted/**'
+      - 'CHANGELOG.md'
+      - '.github/workflows/website-cloudflare-pages.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      indexnow_changed_paths:
+        description: Canonical paths for edits to existing public pages
+        type: string
+        required: false
+  repository_dispatch:
+    types: [build]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-cloudflare-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build & Publish to Cloudflare Pages
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.12.3
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          cache-dependency-path: website/pnpm-lock.yaml
+
+      - name: Install website dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build static export
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm build
+
+      - name: Check Cloudflare credentials
+        id: cf_creds
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are not set; skipping Cloudflare Pages upload."
+          fi
+
+      - name: Prepare IndexNow ownership file
+        if: steps.cf_creds.outputs.configured == 'true'
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: node scripts/indexnow.mjs prepare "$RUNNER_TEMP/indexnow-sitemap.json"
+
+      - name: Publish to Cloudflare Pages
+        if: steps.cf_creds.outputs.configured == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: website
+          command: pages deploy out --project-name=olenro
+
+      - name: Notify IndexNow about released URLs
+        if: steps.cf_creds.outputs.configured == 'true'
+        continue-on-error: true
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+          INDEXNOW_CHANGED_PATHS: ${{ inputs.indexnow_changed_paths || github.event.client_payload.indexnow_changed_paths }}
+        run: node scripts/indexnow.mjs finish "$RUNNER_TEMP/indexnow-sitemap.json"

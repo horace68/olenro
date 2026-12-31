@@ -13,7 +13,10 @@
     "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{js,jsx,ts,tsx,css,json}\"",
     "test:unit": "vitest run",
-    "test:unit:watch": "vitest watch"
+    "test:unit:watch": "vitest watch",
+    "website:install": "pnpm --dir website install",
+    "website:dev": "pnpm --dir website dev",
+    "website:build": "pnpm --dir website build"
   },
   "keywords": [],
   "author": "Horace",

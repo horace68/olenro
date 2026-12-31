@@ -1,0 +1,246 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/* Scan Fumadocs UI components so their Tailwind classes are generated. */
+@source '../node_modules/fumadocs-ui/dist/**/*.js';
+
+/* `overflow-x: clip` (not `hidden`) prevents any horizontally-overflowing
+   decorative orbs, absolute-positioned glows, or chart panels from triggering
+   a horizontal page scroll on narrow viewports. `clip` keeps the element as
+   the containing block for `position: fixed` descendants, so the Fumadocs
+   search dialog and language switcher still anchor to the viewport. */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* ── Olenro brand tokens ───────────────────────────────────────────────
+   Deep developer aesthetic with a dual-tone (cool cyan + warm orange)
+   lighting system, inspired by the Fusion AI template. Cyan #22D3EE is the
+   primary brand color; orange #F97316 is the warm accent. */
+@theme {
+  --color-brand-dark: #0a0e1a;
+  --color-brand-darker: #060912;
+  --color-brand-slate: #111827;
+  --color-brand-cyan: #22d3ee;
+  --color-brand-cyan-soft: #67e8f9;
+  --color-brand-blue: #38bdf8;
+  --color-brand-orange: #f97316;
+  --color-brand-orange-soft: #fb923c;
+  --color-brand-light: #f8fafc;
+  --font-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', 'Courier New', monospace;
+
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-marquee-rev: marquee-rev 40s linear infinite;
+  --animate-orbit: orbit 32s linear infinite;
+  --animate-orbit-rev: orbit-rev 32s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-beam: beam 9s ease-in-out infinite;
+  --animate-shimmer: shimmer 4s linear infinite;
+  --animate-pulse-glow: pulse-glow 5s ease-in-out infinite;
+}
+
+/* Cyan as the Fumadocs primary in both themes. */
+:root {
+  --color-fd-primary: #0891b2;
+}
+
+.dark {
+  --color-fd-primary: #22d3ee;
+  /* Deepen the dark background toward near-black for the template look. */
+  --color-fd-background: #060912;
+  --color-fd-card: #0e1422;
+  --color-fd-popover: #0e1422;
+  --color-fd-secondary: #161d2e;
+  --color-fd-muted: #161d2e;
+  --color-fd-border: #1c2436;
+  --color-fd-accent: #161d2e;
+}
+
+/* ── Decorative helpers ───────────────────────────────────────────────── */
+
+.bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Radial dual-tone fade applied to hero/grid edges. */
+.bg-grid-fade {
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%);
+}
+
+/* Cyan→orange gradient text (the "AI Powered" treatment). */
+.text-gradient-brand {
+  background: linear-gradient(110deg, #67e8f9 0%, #22d3ee 35%, #f8fafc 50%, #fb923c 70%, #f97316 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.text-gradient-cyan {
+  background: linear-gradient(120deg, #f8fafc 0%, #67e8f9 55%, #22d3ee 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Animated shimmer over gradient text. */
+.shimmer-text {
+  background-size: 200% auto;
+  animation: var(--animate-shimmer);
+}
+
+/* On-load entrance: CSS-driven so content is present and ends visible even
+   without JS (unlike a JS animation lib that ships an initial hidden state). */
+.reveal-load {
+  animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Edge fade mask for marquees. */
+.mask-fade-x {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+
+/* ── Keyframes ────────────────────────────────────────────────────────── */
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes marquee-rev {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+@keyframes orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes orbit-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+@keyframes beam {
+  0%, 100% { opacity: 0.35; transform: translateX(0) scale(1); }
+  50% { opacity: 0.6; transform: translateX(12px) scale(1.06); }
+}
+@keyframes shimmer {
+  to { background-position: 200% center; }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.75; }
+}
+
+/* Respect reduced motion: stop decorative looping animations. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-marquee-rev,
+  .animate-orbit,
+  .animate-orbit-rev,
+  .animate-float,
+  .animate-beam,
+  .shimmer-text,
+  .animate-pulse-glow,
+  .reveal-load {
+    animation: none !important;
+  }
+}
+
+/* ── Stagger primitive ────────────────────────────────────────────────────
+   The `Stagger`/`StaggerItem` components (components/landing/primitives.tsx)
+   set a `--stagger-index` on each item; the container flips
+   `data-stagger-visible` when it scrolls in. We translate that into a CSS
+   transition with a per-index delay — same effect as Motion's
+   staggerChildren, no library required. */
+[data-stagger-item] {
+  opacity: 0;
+  transform: translate3d(0, var(--stagger-y, 24px), 0);
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--stagger-index, 0) * var(--stagger-gap, 0.09s));
+  will-change: opacity, transform;
+}
+
+[data-stagger-visible='true'] > [data-stagger-item],
+[data-stagger-visible='true'] [data-stagger-item] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+[data-stagger-reduce='true'] > [data-stagger-item],
+[data-stagger-reduce='true'] [data-stagger-item] {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-stagger-item] {
+    transform: none !important;
+    transition: opacity 0.4s ease !important;
+  }
+}
+
+/* ── Steps connector line ────────────────────────────────────────────────
+   Drawn from left to right on scroll-in; the section toggles a
+   `data-steps-visible` attribute that triggers the scaleX. */
+[data-steps-line] {
+  background: linear-gradient(to right, rgba(34, 211, 238, 0.6), rgba(249, 115, 22, 0.6));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+}
+
+[data-steps-visible='true'] [data-steps-line] {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-steps-line] {
+    transform: scaleX(1) !important;
+    transition: none !important;
+  }
+}
+
+/* ── Collapsible (FAQ accordion) ──────────────────────────────────────────
+   Uses the grid-template-rows 0fr→1fr trick so we can transition between
+   "auto" heights without JS measurement. */
+[data-collapsible] {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-collapsible='open'] {
+  grid-template-rows: 1fr;
+}
+[data-collapsible] > * {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-collapsible] {
+    transition: none !important;
+  }
+}
+
+/* ── Tab pill ────────────────────────────────────────────────────────────
+   Replaces Framer's layoutId animation: the active tab's pill becomes
+   visible without sliding (cheaper, equally readable). */
+[data-tab-pill] {
+  transition: opacity 0.2s ease;
+}
