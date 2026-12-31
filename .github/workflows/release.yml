@@ -237,9 +237,13 @@ jobs:
           mkdir -p release-assets
           VERSION="${GITHUB_REF_NAME}"  # e.g., v3.5.0
 
-          # Locate bundle artifacts
+          # Locate bundle artifacts (workspace root target/ + fallback src-tauri/target/)
           TAR_GZ=""; APP_PATH=""
           for path in \
+            "target/universal-apple-darwin/release/bundle/macos" \
+            "target/aarch64-apple-darwin/release/bundle/macos" \
+            "target/x86_64-apple-darwin/release/bundle/macos" \
+            "target/release/bundle/macos" \
             "src-tauri/target/universal-apple-darwin/release/bundle/macos" \
             "src-tauri/target/aarch64-apple-darwin/release/bundle/macos" \
             "src-tauri/target/x86_64-apple-darwin/release/bundle/macos" \
@@ -355,6 +359,10 @@ jobs:
           # Verify .app (from Tauri bundle)
           APP_PATH=""
           for path in \
+            "target/universal-apple-darwin/release/bundle/macos" \
+            "target/aarch64-apple-darwin/release/bundle/macos" \
+            "target/x86_64-apple-darwin/release/bundle/macos" \
+            "target/release/bundle/macos" \
             "src-tauri/target/universal-apple-darwin/release/bundle/macos" \
             "src-tauri/target/aarch64-apple-darwin/release/bundle/macos" \
             "src-tauri/target/x86_64-apple-darwin/release/bundle/macos" \
@@ -399,10 +407,17 @@ jobs:
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
           $VERSION = $env:GITHUB_REF_NAME  # e.g., v3.5.0
           # 仅打包 MSI 安装器 + .sig（用于 Updater）
-          $msi = Get-ChildItem -Path 'src-tauri/target/release/bundle/msi' -Recurse -Include *.msi -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($null -eq $msi) {
-            # 兜底：全局搜索 .msi
-            $msi = Get-ChildItem -Path 'src-tauri/target/release/bundle' -Recurse -Include *.msi -ErrorAction SilentlyContinue | Select-Object -First 1
+          $msiPaths = @(
+            'target/release/bundle/msi',
+            'target/release/bundle',
+            'src-tauri/target/release/bundle/msi',
+            'src-tauri/target/release/bundle'
+          )
+          $msi = $null
+          foreach ($p in $msiPaths) {
+            if ($null -eq $msi -and (Test-Path $p)) {
+              $msi = Get-ChildItem -Path $p -Recurse -Include *.msi -ErrorAction SilentlyContinue | Select-Object -First 1
+            }
           }
           if ($null -ne $msi) {
             $dest = "Olenro-$VERSION-Windows.msi"
@@ -420,6 +435,8 @@ jobs:
           }
           # 绿色版（portable）：仅可执行文件打 zip（不参与 Updater）
           $exeCandidates = @(
+            'target/release/olenro.exe',
+            'target/x86_64-pc-windows-msvc/release/olenro.exe',
             'src-tauri/target/release/olenro.exe',
             'src-tauri/target/x86_64-pc-windows-msvc/release/olenro.exe'
           )
@@ -450,18 +467,22 @@ jobs:
           mkdir -p release-assets
           VERSION="${GITHUB_REF_NAME}"  # e.g., v3.5.0
           ARCH="${{ matrix.arch || 'x86_64' }}"
+          BUNDLE_DIR="target/release/bundle"
+          if [ ! -d "$BUNDLE_DIR" ] && [ -d "src-tauri/target/release/bundle" ]; then
+            BUNDLE_DIR="src-tauri/target/release/bundle"
+          fi
           # Updater artifact: AppImage（含对应 .sig）
-          APPIMAGE=$(find src-tauri/target/release/bundle -name "*.AppImage" | head -1 || true)
+          APPIMAGE=$(find "$BUNDLE_DIR" -name "*.AppImage" 2>/dev/null | head -1 || true)
           if [ -n "$APPIMAGE" ]; then
             NEW_APPIMAGE="Olenro-${VERSION}-Linux-${ARCH}.AppImage"
             cp "$APPIMAGE" "release-assets/$NEW_APPIMAGE"
             [ -f "$APPIMAGE.sig" ] && cp "$APPIMAGE.sig" "release-assets/$NEW_APPIMAGE.sig" || echo ".sig for AppImage not found"
             echo "AppImage copied: $NEW_APPIMAGE"
           else
-            echo "No AppImage found under target/release/bundle" >&2
+            echo "No AppImage found under $BUNDLE_DIR" >&2
           fi
           # 额外上传 .deb（用于手动安装，不参与 Updater）
-          DEB=$(find src-tauri/target/release/bundle -name "*.deb" | head -1 || true)
+          DEB=$(find "$BUNDLE_DIR" -name "*.deb" 2>/dev/null | head -1 || true)
           if [ -n "$DEB" ]; then
             cp "$DEB" "release-assets/Olenro-${VERSION}-Linux-${ARCH}.deb"
             echo "Deb package copied: Olenro-${VERSION}-Linux-${ARCH}.deb"
@@ -469,7 +490,7 @@ jobs:
             echo "No .deb found (optional)"
           fi
           # 额外上传 .rpm（用于 Fedora/RHEL/openSUSE 等，不参与 Updater）
-          RPM=$(find src-tauri/target/release/bundle -name "*.rpm" | head -1 || true)
+          RPM=$(find "$BUNDLE_DIR" -name "*.rpm" 2>/dev/null | head -1 || true)
           if [ -n "$RPM" ]; then
             cp "$RPM" "release-assets/Olenro-${VERSION}-Linux-${ARCH}.rpm"
             echo "RPM package copied: Olenro-${VERSION}-Linux-${ARCH}.rpm"
@@ -500,8 +521,8 @@ jobs:
         if: always()
         shell: bash
         run: |
-          echo "Listing bundles in src-tauri/target..."
-          find src-tauri/target -maxdepth 4 -type f -name "*.*" 2>/dev/null || true
+          echo "Listing bundles in target..."
+          find target/release/bundle src-tauri/target -maxdepth 4 -type f -name "*.*" 2>/dev/null || true
 
       - name: Clean up Apple signing keychain
         if: runner.os == 'macOS' && always()
@@ -514,10 +535,67 @@ jobs:
             security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
           fi
 
+  build-cli:
+    name: Build CLI
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-22.04-arm
+            arch: arm64
+            target: aarch64-unknown-linux-gnu
+          - os: macos-14
+            target: aarch64-apple-darwin
+          - os: macos-14
+            target: x86_64-apple-darwin
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build CLI
+        run: |
+          cargo build --release -p olenro-cli --target ${{ matrix.target }}
+
+      - name: Prepare CLI artifact
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          VERSION="${GITHUB_REF_NAME}"
+          EXT=""
+          EXE="olenro"
+          case ${{ matrix.target }} in
+            *linux*)   ;;
+            *darwin*)   ;;
+            *windows*)  EXT=".exe";;
+          esac
+          cp "target/${{ matrix.target }}/release/olenro${EXT}" \
+             "release-assets/olenro-${VERSION}-${{ matrix.target }}${EXT}"
+          # Make Linux binary executable
+          if [[ "${{ matrix.target }}" == *linux* ]]; then
+            chmod +x "release-assets/olenro-${VERSION}-${{ matrix.target }}"
+          fi
+
+      - name: Upload CLI artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-assets-cli-${{ matrix.target }}
+          path: release-assets/*
+          if-no-files-found: error
+
   publish-release:
     name: Publish GitHub Release
     runs-on: ubuntu-22.04
-    needs: release
+    needs: [release, build-cli]
     permissions:
       contents: write
     steps:
@@ -525,6 +603,13 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           pattern: release-assets-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Download CLI artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-assets-cli-*
           path: release-assets
           merge-multiple: true
 
@@ -555,6 +640,16 @@ jobs:
             - **Linux (ARM64)**: `Olenro-${{ github.ref_name }}-Linux-arm64.AppImage` / `.deb` / `.rpm`
 
             > `.tar.gz` 为 Tauri updater 自动更新专用，无需手动下载。
+
+            ### CLI (命令行工具)
+
+            服务器/无界面环境可以使用 CLI 版本：
+
+            - **Linux x86_64**: `olenro-${VERSION}-x86_64-unknown-linux-gnu`
+            - **Linux ARM64**: `olenro-${VERSION}-aarch64-unknown-linux-gnu`
+            - **macOS ARM64**: `olenro-${VERSION}-aarch64-apple-darwin`
+            - **macOS x86_64**: `olenro-${VERSION}-x86_64-apple-darwin`
+            - **Windows**: `olenro-${VERSION}-x86_64-pc-windows-msvc.exe`
 
             ---
             macOS 版本已通过 Apple 代码签名和公证，可直接安装使用。

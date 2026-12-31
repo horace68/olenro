@@ -11,12 +11,7 @@ import {
   type UsageRangeSelection,
 } from "@/types/usage";
 import { motion } from "framer-motion";
-import {
-  BarChart3,
-  ListFilter,
-  Activity,
-  RefreshCw,
-} from "lucide-react";
+import { BarChart3, ListFilter, Activity, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { usageKeys } from "@/lib/query/usage";

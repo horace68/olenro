@@ -6,10 +6,10 @@
 
 ### The All-in-One Manager for Claude Code, Codex, Gemini CLI, OpenCode, OpenClaw & Hermes Agent
 
-[![Version](https://img.shields.io/github/v/release/lianhr12/olenro?color=blue&label=version)](https://github.com/lianhr12/olenro/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/lianhr12/olenro/releases)
+[![Version](https://img.shields.io/github/v/release/lianhr12/olenro?color=blue&label=version)](https://github.com/horace68/olenro/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/horace68/olenro/releases)
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-orange.svg)](https://tauri.app/)
-[![Downloads](https://img.shields.io/github/downloads/lianhr12/olenro/total)](https://github.com/lianhr12/olenro/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/lianhr12/olenro/total)](https://github.com/horace68/olenro/releases/latest)
 
 
 ### 🌐 The Only Official Website: **[olenro.com](https://olenro.com)**
@@ -154,6 +154,31 @@ For detailed guides on every feature, check out the **[User Manual](docs/user-ma
 > **Note**: On first launch, you can manually import existing CLI tool configs as the default provider.
 
 ## Download & Installation
+
+### CLI / Terminal Edition (`olenro`)
+
+A standalone terminal UI with the same provider / MCP / prompt / skill / session /
+proxy management — no desktop app required.
+
+**One-line install (macOS & Linux):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lianhr12/olenro/master/install.sh | sh
+```
+
+This downloads the prebuilt binary for your OS/arch into `~/.local/bin`. Override the
+location with `OLENRO_INSTALL_DIR=…` or pin a version with `OLENRO_VERSION=cli-v2.0.0`.
+Then just run `olenro` to launch the TUI.
+
+**From source (any platform, needs the Rust toolchain):**
+
+```bash
+cargo install --git https://github.com/horace68/olenro olenro-cli
+```
+
+**Manual download:** grab `olenro-<target>.tar.gz` (or `.zip` on Windows) from the
+[Releases](../../releases) page (tags prefixed `cli-v`), extract, and put `olenro` on
+your `PATH`.
 
 ### System Requirements
 

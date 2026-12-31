@@ -103,7 +103,9 @@ export const SkillDetailPanel: React.FC<SkillDetailPanelProps> = ({
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [expandedDirs, setExpandedDirs] = useState<Set<string>>(new Set());
   const [isEditing, setIsEditing] = useState(false);
-  const [manifestViewMode, setManifestViewMode] = useState<"rendered" | "source">("rendered");
+  const [manifestViewMode, setManifestViewMode] = useState<
+    "rendered" | "source"
+  >("rendered");
 
   const { data: skillDetail, isLoading, refetch } = useSkillDetail(skillId);
   const writeFileMutation = useWriteSkillFile();
@@ -178,7 +180,9 @@ export const SkillDetailPanel: React.FC<SkillDetailPanelProps> = ({
       // Refresh detail to update file list
       refetch();
     } catch (error) {
-      toast.error(t("skills.detail.saveFailed"), { description: String(error) });
+      toast.error(t("skills.detail.saveFailed"), {
+        description: String(error),
+      });
     }
   };
 
@@ -189,7 +193,7 @@ export const SkillDetailPanel: React.FC<SkillDetailPanelProps> = ({
 
   const fileTree = useMemo(
     () => (skillDetail ? buildFileTree(skillDetail.files) : []),
-    [skillDetail]
+    [skillDetail],
   );
 
   const renderFileTree = useCallback(
@@ -233,7 +237,7 @@ export const SkillDetailPanel: React.FC<SkillDetailPanelProps> = ({
         );
       });
     },
-    [expandedDirs]
+    [expandedDirs],
   );
 
   const formatFileSize = (bytes: number): string => {
@@ -255,7 +259,7 @@ export const SkillDetailPanel: React.FC<SkillDetailPanelProps> = ({
   const enabledApps = useMemo(() => {
     if (!skillDetail) return [];
     return SKILLS_APP_IDS.filter(
-      (app) => skillDetail.apps[app as keyof typeof skillDetail.apps]
+      (app) => skillDetail.apps[app as keyof typeof skillDetail.apps],
     );
   }, [skillDetail]);
 
@@ -353,7 +357,9 @@ export const SkillDetailPanel: React.FC<SkillDetailPanelProps> = ({
                     <span className="text-muted-foreground">
                       {t("skills.detail.field.installedAt")}:
                     </span>
-                    <span className="ml-2">{formatDate(skillDetail.installedAt)}</span>
+                    <span className="ml-2">
+                      {formatDate(skillDetail.installedAt)}
+                    </span>
                   </div>
 
                   {skillDetail.updatedAt > 0 && (
@@ -361,7 +367,9 @@ export const SkillDetailPanel: React.FC<SkillDetailPanelProps> = ({
                       <span className="text-muted-foreground">
                         {t("skills.detail.field.updatedAt")}:
                       </span>
-                      <span className="ml-2">{formatDate(skillDetail.updatedAt)}</span>
+                      <span className="ml-2">
+                        {formatDate(skillDetail.updatedAt)}
+                      </span>
                     </div>
                   )}
 
@@ -432,7 +440,9 @@ export const SkillDetailPanel: React.FC<SkillDetailPanelProps> = ({
                     <div className="flex gap-1">
                       <Button
                         variant={
-                          manifestViewMode === "rendered" ? "secondary" : "ghost"
+                          manifestViewMode === "rendered"
+                            ? "secondary"
+                            : "ghost"
                         }
                         size="sm"
                         className="h-6 text-xs"
@@ -554,7 +564,7 @@ export const SkillDetailPanel: React.FC<SkillDetailPanelProps> = ({
               ) : isMarkdownFile(selectedFile.name) ? (
                 <div className="rounded-lg border border-border-default p-4">
                   <MarkdownEditor
-                    value={isEditing ? editedContent ?? "" : fileContent}
+                    value={isEditing ? (editedContent ?? "") : fileContent}
                     onChange={isEditing ? setEditedContent : undefined}
                     readOnly={!isEditing}
                   />
