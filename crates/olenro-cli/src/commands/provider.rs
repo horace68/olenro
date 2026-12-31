@@ -3,7 +3,7 @@
 use crate::errors::Result;
 use crate::output::print_table;
 use crate::state::CliState;
-use std::sync::Arc;
+use olenro_core::provider::AppType;
 
 pub async fn list(app: Option<String>, state: &CliState) -> Result<()> {
     println!(
@@ -40,7 +40,26 @@ pub async fn list(app: Option<String>, state: &CliState) -> Result<()> {
 }
 
 pub async fn current(app: &str, state: &CliState) -> Result<()> {
-    println!("Current provider for {}: (not implemented)", app);
+    let Some(app_type) = AppType::from_str(app) else {
+        println!("✗ Unknown app type: {}", app);
+        return Ok(());
+    };
+
+    match state.core.provider_service.get_current_provider(app_type) {
+        Ok(Some(p)) => {
+            let endpoint = p
+                .settings_config
+                .get("base_url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("-");
+            println!(
+                "Current provider for {}: {} ({}) [{}]",
+                app, p.name, p.id, endpoint
+            );
+        }
+        Ok(None) => println!("Current provider for {}: (none)", app),
+        Err(e) => println!("✗ Failed to read current provider: {}", e),
+    }
     Ok(())
 }
 

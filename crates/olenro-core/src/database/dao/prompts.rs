@@ -21,7 +21,7 @@ impl<'a> PromptsDao<'a> {
 
         let prompts = stmt
             .query_map([], |row| self.row_to_prompt(row))
-            .map_err(|e| AppError::Database(e))?
+            .map_err(AppError::Database)?
             .filter_map(|r| r.ok())
             .collect();
 
@@ -34,9 +34,9 @@ impl<'a> PromptsDao<'a> {
             "SELECT id, name, content, description, enabled, created_at, updated_at FROM prompts WHERE id = ?"
         )?;
 
-        let mut rows = stmt.query(params![id]).map_err(|e| AppError::Database(e))?;
+        let mut rows = stmt.query(params![id]).map_err(AppError::Database)?;
 
-        if let Some(row) = rows.next().map_err(|e| AppError::Database(e))? {
+        if let Some(row) = rows.next().map_err(AppError::Database)? {
             Ok(Some(self.row_to_prompt(row)?))
         } else {
             Ok(None)
@@ -49,11 +49,9 @@ impl<'a> PromptsDao<'a> {
             "SELECT id, name, content, description, enabled, created_at, updated_at FROM prompts WHERE enabled = 1 AND app_type = ? ORDER BY updated_at DESC LIMIT 1"
         )?;
 
-        let mut rows = stmt
-            .query(params![app_type])
-            .map_err(|e| AppError::Database(e))?;
+        let mut rows = stmt.query(params![app_type]).map_err(AppError::Database)?;
 
-        if let Some(row) = rows.next().map_err(|e| AppError::Database(e))? {
+        if let Some(row) = rows.next().map_err(AppError::Database)? {
             Ok(Some(self.row_to_prompt(row)?))
         } else {
             Ok(None)
@@ -75,7 +73,7 @@ impl<'a> PromptsDao<'a> {
                 prompt.updated_at,
                 "", // app_type stored separately for now
             ],
-        ).map_err(|e| AppError::Database(e))?;
+        ).map_err(AppError::Database)?;
         Ok(())
     }
 
@@ -91,7 +89,7 @@ impl<'a> PromptsDao<'a> {
                 prompt.updated_at,
                 prompt.id,
             ],
-        ).map_err(|e| AppError::Database(e))?;
+        ).map_err(AppError::Database)?;
         Ok(())
     }
 
@@ -99,7 +97,7 @@ impl<'a> PromptsDao<'a> {
     pub fn delete(&self, id: &str) -> AppResult<()> {
         self.conn
             .execute("DELETE FROM prompts WHERE id = ?", params![id])
-            .map_err(|e| AppError::Database(e))?;
+            .map_err(AppError::Database)?;
         Ok(())
     }
 
@@ -107,7 +105,7 @@ impl<'a> PromptsDao<'a> {
     pub fn disable_all(&self) -> AppResult<()> {
         self.conn
             .execute("UPDATE prompts SET enabled = 0", [])
-            .map_err(|e| AppError::Database(e))?;
+            .map_err(AppError::Database)?;
         Ok(())
     }
 

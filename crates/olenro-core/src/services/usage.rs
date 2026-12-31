@@ -101,7 +101,7 @@ impl UsageService {
             entry.cost += r.cost;
         }
         let mut out: Vec<ProviderUsage> = map.into_values().collect();
-        out.sort_by(|a, b| b.requests.cmp(&a.requests));
+        out.sort_by_key(|b| std::cmp::Reverse(b.requests));
         Ok(out)
     }
 

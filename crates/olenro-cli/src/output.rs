@@ -36,6 +36,7 @@ pub fn print_table(headers: &[&str], rows: &[Vec<String>]) {
 }
 
 /// Print as JSON
+#[allow(dead_code)]
 pub fn print_json<T: Serialize>(value: &T) -> Result<()> {
     let json = serde_json::to_string_pretty(value)
         .map_err(|e| crate::errors::CliError::Failed(e.to_string()))?;

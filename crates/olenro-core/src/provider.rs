@@ -8,7 +8,9 @@ use std::collections::HashMap;
 /// Supported AI coding tool types
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum AppType {
+    #[default]
     Claude,
     ClaudeDesktop,
     Codex,
@@ -33,6 +35,7 @@ impl AppType {
     }
 
     /// Parse from string (for deserialization)
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Option<Self> {
         match s {
             "claude" => Some(AppType::Claude),
@@ -70,12 +73,6 @@ impl std::str::FromStr for AppType {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         AppType::from_str(s).ok_or(())
-    }
-}
-
-impl Default for AppType {
-    fn default() -> Self {
-        AppType::Claude
     }
 }
 

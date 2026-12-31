@@ -23,7 +23,7 @@ impl<'a> McpDao<'a> {
 
         let servers = stmt
             .query_map([], |row| self.row_to_server(row))
-            .map_err(|e| AppError::Database(e))?
+            .map_err(AppError::Database)?
             .filter_map(|r| r.ok())
             .collect();
 
@@ -36,9 +36,9 @@ impl<'a> McpDao<'a> {
             "SELECT id, name, command, args, env, url, enabled, created_at, updated_at FROM mcp_servers WHERE id = ?"
         )?;
 
-        let mut rows = stmt.query(params![id]).map_err(|e| AppError::Database(e))?;
+        let mut rows = stmt.query(params![id]).map_err(AppError::Database)?;
 
-        if let Some(row) = rows.next().map_err(|e| AppError::Database(e))? {
+        if let Some(row) = rows.next().map_err(AppError::Database)? {
             Ok(Some(self.row_to_server(row)?))
         } else {
             Ok(None)
@@ -64,7 +64,7 @@ impl<'a> McpDao<'a> {
                 server.created_at,
                 server.updated_at,
             ],
-        ).map_err(|e| AppError::Database(e))?;
+        ).map_err(AppError::Database)?;
         Ok(())
     }
 
@@ -85,7 +85,7 @@ impl<'a> McpDao<'a> {
                 server.updated_at,
                 server.id,
             ],
-        ).map_err(|e| AppError::Database(e))?;
+        ).map_err(AppError::Database)?;
         Ok(())
     }
 
@@ -93,7 +93,7 @@ impl<'a> McpDao<'a> {
     pub fn delete(&self, id: &str) -> AppResult<()> {
         self.conn
             .execute("DELETE FROM mcp_servers WHERE id = ?", params![id])
-            .map_err(|e| AppError::Database(e))?;
+            .map_err(AppError::Database)?;
         Ok(())
     }
 

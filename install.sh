@@ -1,7 +1,7 @@
 #!/bin/sh
 # Olenro CLI/TUI one-line installer.
 #
-#   curl -fsSL https://raw.githubusercontent.com/lianhr12/olenro/master/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/horace68/olenro/master/install.sh | sh
 #
 # Detects your OS/arch, downloads the matching prebuilt `olenro` binary from the
 # latest `cli-v*` GitHub Release, and installs it to ~/.local/bin (override with
@@ -12,7 +12,7 @@
 
 set -eu
 
-REPO="lianhr12/olenro"
+REPO="horace68/olenro"
 BIN="olenro"
 INSTALL_DIR="${OLENRO_INSTALL_DIR:-$HOME/.local/bin}"
 

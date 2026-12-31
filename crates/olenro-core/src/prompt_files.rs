@@ -20,27 +20,30 @@ pub fn get_prompt_file_path(app_type: &AppType) -> Option<PathBuf> {
 }
 
 fn get_claude_config_dir() -> PathBuf {
-    crate::config::get_home_dir().join(".claude")
+    crate::config::get_claude_config_dir()
 }
 
 fn get_codex_config_dir() -> PathBuf {
-    crate::config::get_home_dir().join(".codex")
+    crate::settings::get_codex_override_dir()
+        .unwrap_or_else(|| crate::config::get_home_dir().join(".codex"))
 }
 
 fn get_gemini_config_dir() -> PathBuf {
-    crate::config::get_home_dir().join(".gemini")
+    crate::settings::get_gemini_override_dir()
+        .unwrap_or_else(|| crate::config::get_home_dir().join(".gemini"))
 }
 
 fn get_opencode_config_dir() -> PathBuf {
-    crate::config::get_home_dir().join(".opencode")
+    crate::app_config_writers::opencode_config::get_opencode_dir()
 }
 
 fn get_openclaw_config_dir() -> PathBuf {
-    crate::config::get_home_dir().join(".openclaw")
+    crate::settings::get_openclaw_override_dir()
+        .unwrap_or_else(|| crate::config::get_home_dir().join(".openclaw"))
 }
 
 fn get_hermes_config_dir() -> PathBuf {
-    crate::config::get_home_dir().join(".hermes")
+    crate::app_config_writers::hermes_config::get_hermes_dir()
 }
 
 /// Read current prompt file content
@@ -54,7 +57,7 @@ pub fn read_prompt_file(app_type: &AppType) -> AppResult<Option<String>> {
 
     std::fs::read_to_string(&path)
         .map(Some)
-        .map_err(|e| AppError::Io(e))
+        .map_err(AppError::Io)
 }
 
 /// Write prompt file content

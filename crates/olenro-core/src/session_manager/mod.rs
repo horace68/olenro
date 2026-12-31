@@ -4,4 +4,4 @@
 
 pub mod providers;
 
-pub use providers::SessionManager;
+pub use providers::{Session, SessionManager};

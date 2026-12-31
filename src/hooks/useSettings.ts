@@ -193,8 +193,7 @@ export function useSettings(): UseSettingsResult {
         const sanitizedOpenclawDir = sanitizeDir(
           mergedSettings.openclawConfigDir,
         );
-        const { gitSync: _ignoredGitSync, ...restSettings } =
-          mergedSettings;
+        const { gitSync: _ignoredGitSync, ...restSettings } = mergedSettings;
 
         const payload: Settings = {
           ...restSettings,
@@ -327,8 +326,7 @@ export function useSettings(): UseSettingsResult {
         const previousGeminiDir = sanitizeDir(data?.geminiConfigDir);
         const previousOpencodeDir = sanitizeDir(data?.opencodeConfigDir);
         const previousOpenclawDir = sanitizeDir(data?.openclawConfigDir);
-        const { gitSync: _ignoredGitSync, ...restSettings } =
-          mergedSettings;
+        const { gitSync: _ignoredGitSync, ...restSettings } = mergedSettings;
 
         const payload: Settings = {
           ...restSettings,

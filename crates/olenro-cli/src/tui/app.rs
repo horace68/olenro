@@ -1253,7 +1253,11 @@ mod tests {
     }
 
     #[tokio::test]
+    #[serial_test::serial]
     async fn renders_every_tab_and_dialog_without_panic() {
+        let temp_home = tempfile::tempdir().unwrap();
+        std::env::set_var("OLENRO_TEST_HOME", temp_home.path());
+
         let mut state = TuiState::new(tokio::runtime::Handle::current());
         for _ in 0..8 {
             draw(&mut state);
@@ -1346,5 +1350,202 @@ mod tests {
             draw(&mut state);
             state.close_dialog();
         }
+
+        std::env::remove_var("OLENRO_TEST_HOME");
+    }
+
+    fn type_str(state: &mut TuiState, text: &str) {
+        for ch in text.chars() {
+            handle_dialog_key(state, KeyCode::Char(ch));
+        }
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn tui_crud_and_shortcuts_persist_across_tabs() {
+        let temp_home = tempfile::tempdir().unwrap();
+        std::env::set_var("OLENRO_TEST_HOME", temp_home.path());
+
+        let mut state = TuiState::new(tokio::runtime::Handle::current());
+
+        // 1. Providers Tab: Add custom provider -> toggle failover -> edit -> switch -> delete.
+        state.active_app = olenro_core::provider::AppType::Claude;
+        state.current_tab = Tab::Providers;
+        handle_list_key(&mut state, KeyCode::Char('a'));
+        handle_dialog_key(&mut state, KeyCode::Enter); // Select "Custom"
+        type_str(&mut state, "AcmeClaude");
+        handle_dialog_key(&mut state, KeyCode::Tab);
+        type_str(&mut state, "https://acme.example.com");
+        handle_dialog_key(&mut state, KeyCode::Tab);
+        type_str(&mut state, "sk-acme");
+        handle_dialog_key(&mut state, KeyCode::Tab);
+        handle_dialog_key(&mut state, KeyCode::Right); // cycle category
+        handle_dialog_key(&mut state, KeyCode::Enter); // submit
+        assert_eq!(state.dialog_mode, DialogMode::None);
+
+        let providers = state.provider_service.list_providers().unwrap();
+        assert_eq!(providers.len(), 1);
+        assert_eq!(providers[0].name, "AcmeClaude");
+
+        // Toggle failover queue with 'f'
+        handle_list_key(&mut state, KeyCode::Char('f'));
+        assert_eq!(
+            state.provider_service.list_failover_queue().unwrap().len(),
+            1
+        );
+
+        // Edit provider with 'e'
+        handle_list_key(&mut state, KeyCode::Char('e'));
+        handle_dialog_key(&mut state, KeyCode::Backspace); // AcmeClaud
+        handle_dialog_key(&mut state, KeyCode::Enter); // advance to endpoint
+        handle_dialog_key(&mut state, KeyCode::Enter); // submit
+        assert_eq!(
+            state.provider_service.list_providers().unwrap()[0].name,
+            "AcmeClaud"
+        );
+
+        // Switch live config with Enter
+        handle_list_key(&mut state, KeyCode::Enter);
+        assert!(temp_home
+            .path()
+            .join(".claude")
+            .join("settings.json")
+            .exists());
+
+        // Delete provider with 'd' + Enter
+        handle_list_key(&mut state, KeyCode::Char('d'));
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert!(state.provider_service.list_providers().unwrap().is_empty());
+
+        // 2. OpenClaw preset provider with explicit provider_key + Env + Tools + Primary Model.
+        state.active_app = olenro_core::provider::AppType::OpenClaw;
+        state.current_tab = Tab::Providers;
+        handle_list_key(&mut state, KeyCode::Char('a'));
+        handle_dialog_key(&mut state, KeyCode::Down); // first preset
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        // Jump to the provider_key field and set a custom key
+        let key_idx = state.provider_key_field_index().unwrap();
+        state.input_field = key_idx;
+        state.provider_key_input.clear();
+        type_str(&mut state, "oc-custom-slug");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        let oc_providers = state.provider_service.list_providers().unwrap();
+        assert_eq!(oc_providers.len(), 1);
+        assert_eq!(
+            oc_providers[0].meta.provider_key.as_deref(),
+            Some("oc-custom-slug")
+        );
+
+        // OpenClaw Env add & delete
+        state.current_tab = Tab::OpenClawEnv;
+        handle_list_key(&mut state, KeyCode::Char('a'));
+        type_str(&mut state, "MY_OC_VAR");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        type_str(&mut state, "hello");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert_eq!(openclaw_env_keys(), vec!["MY_OC_VAR".to_string()]);
+        handle_list_key(&mut state, KeyCode::Char('d'));
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert!(openclaw_env_keys().is_empty());
+
+        // OpenClaw Tools profile cycle + Primary Model dialog
+        state.current_tab = Tab::OpenClawTools;
+        handle_list_key(&mut state, KeyCode::Char('p'));
+        assert!(
+            olenro_core::app_config_writers::openclaw_config::get_tools_config()
+                .unwrap()
+                .profile
+                .is_some()
+        );
+
+        state.current_tab = Tab::OpenClawAgents;
+        handle_list_key(&mut state, KeyCode::Char('e'));
+        type_str(&mut state, "openrouter/claude-sonnet-4");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert_eq!(
+            olenro_core::app_config_writers::openclaw_config::get_default_model()
+                .unwrap()
+                .unwrap()
+                .primary,
+            "openrouter/claude-sonnet-4"
+        );
+
+        // 3. MCP Tab: Add -> Toggle -> Sync all -> Delete.
+        state.active_app = olenro_core::provider::AppType::Claude;
+        state.current_tab = Tab::Mcp;
+        handle_list_key(&mut state, KeyCode::Char('a'));
+        type_str(&mut state, "demo-mcp");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        type_str(&mut state, "npx");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        type_str(&mut state, "-y demo-server");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert_eq!(state.mcp_service.list_servers().unwrap().len(), 1);
+        handle_list_key(&mut state, KeyCode::Char('s')); // sync all apps
+        assert!(temp_home.path().join(".claude.json").exists());
+        handle_list_key(&mut state, KeyCode::Enter); // toggle off
+        assert!(!state.mcp_service.list_servers().unwrap()[0].enabled);
+        handle_list_key(&mut state, KeyCode::Char('d'));
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert!(state.mcp_service.list_servers().unwrap().is_empty());
+
+        // 4. Prompts Tab: Add -> Edit -> Enable -> Delete.
+        state.current_tab = Tab::Prompts;
+        handle_list_key(&mut state, KeyCode::Char('a'));
+        type_str(&mut state, "Rule1");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        type_str(&mut state, "Write tests first");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert_eq!(state.prompt_service.list_prompts().unwrap().len(), 1);
+        handle_list_key(&mut state, KeyCode::Enter); // enable for Claude
+        assert_eq!(
+            std::fs::read_to_string(temp_home.path().join(".claude").join("CLAUDE.md")).unwrap(),
+            "Write tests first"
+        );
+        handle_list_key(&mut state, KeyCode::Char('d'));
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert!(state.prompt_service.list_prompts().unwrap().is_empty());
+
+        // 5. Universal Tab: Add -> Cycle target apps -> Delete.
+        state.current_tab = Tab::Universal;
+        handle_list_key(&mut state, KeyCode::Char('a'));
+        type_str(&mut state, "UniRelay");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        type_str(&mut state, "https://uni.example.com");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        type_str(&mut state, "sk-uni");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert_eq!(state.universal_service.list().unwrap().len(), 1);
+        handle_list_key(&mut state, KeyCode::Enter); // cycle apps: none -> all
+        let uni = &state.universal_service.list().unwrap()[0];
+        assert!(uni.apps.claude && uni.apps.codex && uni.apps.gemini);
+        handle_list_key(&mut state, KeyCode::Enter); // cycle apps: all -> claude only
+        let uni = &state.universal_service.list().unwrap()[0];
+        assert!(uni.apps.claude && !uni.apps.codex && !uni.apps.gemini);
+        handle_list_key(&mut state, KeyCode::Char('d'));
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert!(state.universal_service.list().unwrap().is_empty());
+
+        // 6. Agents Tab (Claude subagent) + Hermes Memory + Settings DB Backup.
+        state.current_tab = Tab::Agents;
+        handle_list_key(&mut state, KeyCode::Char('a'));
+        type_str(&mut state, "reviewer");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        type_str(&mut state, "Reviews PRs");
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert_eq!(olenro_core::claude_agents::list_agents().len(), 1);
+        handle_list_key(&mut state, KeyCode::Char('d'));
+        handle_dialog_key(&mut state, KeyCode::Enter);
+        assert!(olenro_core::claude_agents::list_agents().is_empty());
+
+        state.active_app = olenro_core::provider::AppType::Hermes;
+        state.current_tab = Tab::HermesMemory;
+        handle_list_key(&mut state, KeyCode::Enter); // toggle MEMORY.md
+
+        state.current_tab = Tab::Settings;
+        handle_list_key(&mut state, KeyCode::Char('b')); // snapshot CLI database backup
+        assert!(!olenro_core::git_sync::list_backups().is_empty());
+
+        std::env::remove_var("OLENRO_TEST_HOME");
     }
 }

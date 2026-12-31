@@ -307,7 +307,6 @@ export interface GitRemoteInfo {
   exists: boolean;
 }
 
-
 // 应用设置类型（用于设置对话框与 Tauri API）
 // 存储在本地 ~/.olenro/settings.json，不随数据库同步
 export interface Settings {

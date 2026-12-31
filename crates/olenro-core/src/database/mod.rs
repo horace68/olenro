@@ -17,11 +17,11 @@ pub struct Database {
 impl Database {
     /// Open or create database at the given path
     pub fn open(path: &PathBuf) -> AppResult<Self> {
-        let conn = Connection::open(path).map_err(|e| AppError::Database(e))?;
+        let conn = Connection::open(path).map_err(AppError::Database)?;
 
         // Enable WAL mode for better concurrency
         conn.execute_batch("PRAGMA journal_mode=WAL;")
-            .map_err(|e| AppError::Database(e))?;
+            .map_err(AppError::Database)?;
 
         Ok(Self { conn })
     }
@@ -35,7 +35,7 @@ impl Database {
     pub fn init_schema(&self) -> AppResult<()> {
         self.conn
             .execute_batch(include_str!("schema.sql"))
-            .map_err(|e| AppError::Database(e))?;
+            .map_err(AppError::Database)?;
         Ok(())
     }
 }

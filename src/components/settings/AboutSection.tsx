@@ -771,9 +771,7 @@ export function AboutSection({ isPortable }: AboutSectionProps) {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <img src={appIcon} alt="Olenro" className="h-5 w-5" />
-              <h4 className="text-lg font-semibold text-foreground">
-                Olenro
-              </h4>
+              <h4 className="text-lg font-semibold text-foreground">Olenro</h4>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="gap-1.5 bg-background/80">
@@ -811,9 +809,7 @@ export function AboutSection({ isPortable }: AboutSectionProps) {
               variant="outline"
               size="sm"
               onClick={() =>
-                settingsApi.openExternal(
-                  "https://github.com/horace68/olenro",
-                )
+                settingsApi.openExternal("https://github.com/horace68/olenro")
               }
               className="h-8 gap-1.5 text-xs"
             >

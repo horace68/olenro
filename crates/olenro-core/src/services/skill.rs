@@ -633,7 +633,7 @@ impl SkillService {
     }
 
     fn collect_files_for_hash(
-        base: &Path,
+        _base: &Path,
         current: &Path,
         files: &mut Vec<PathBuf>,
     ) -> AppResult<()> {
@@ -647,7 +647,7 @@ impl SkillService {
             }
             let path = entry.path();
             if path.is_dir() {
-                Self::collect_files_for_hash(base, &path, files)?;
+                Self::collect_files_for_hash(_base, &path, files)?;
             } else {
                 files.push(path);
             }

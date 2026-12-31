@@ -164,3 +164,65 @@ pub fn get_openclaw_override_dir() -> Option<PathBuf> {
 pub fn get_hermes_override_dir() -> Option<PathBuf> {
     get_override_dir("hermes_config_dir")
 }
+
+/// 读取任意设置键值。
+pub fn get_setting(key: &str) -> Option<String> {
+    read_setting(key)
+}
+
+/// 写入任意设置键值。
+pub fn set_setting(key: &str, value: &str) -> AppResult<()> {
+    write_setting(key, value)
+}
+
+/// 列出所有已保存的设置键值对（按键名排序）。
+pub fn list_settings() -> AppResult<Vec<(String, String)>> {
+    let conn = open_settings_conn()?;
+    let mut stmt = conn.prepare("SELECT key, value FROM settings ORDER BY key ASC")?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serial_test::serial;
+
+    #[test]
+    #[serial]
+    fn settings_persistence_and_directory_overrides() {
+        let home = tempfile::tempdir().unwrap();
+        std::env::set_var("OLENRO_TEST_HOME", home.path());
+
+        assert_eq!(get_skill_storage_location(), SkillStorageLocation::CcSwitch);
+        assert_eq!(get_skill_sync_method(), SyncMethod::Auto);
+        assert!(get_opencode_override_dir().is_none());
+
+        set_skill_storage_location(SkillStorageLocation::Unified).unwrap();
+        set_skill_sync_method(SyncMethod::Copy).unwrap();
+        let custom_oc = home.path().join("custom-opencode");
+        set_setting("opencode_config_dir", &custom_oc.to_string_lossy()).unwrap();
+
+        assert_eq!(get_skill_storage_location(), SkillStorageLocation::Unified);
+        assert_eq!(get_skill_sync_method(), SyncMethod::Copy);
+        assert_eq!(
+            get_opencode_override_dir().as_deref(),
+            Some(custom_oc.as_path())
+        );
+        assert_eq!(
+            crate::app_config_writers::opencode_config::get_opencode_dir(),
+            custom_oc
+        );
+
+        let all = list_settings().unwrap();
+        assert!(all
+            .iter()
+            .any(|(k, v)| k == "skill_sync_method" && v == "copy"));
+
+        std::env::remove_var("OLENRO_TEST_HOME");
+    }
+}

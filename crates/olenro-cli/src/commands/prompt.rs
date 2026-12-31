@@ -4,7 +4,6 @@ use crate::errors::Result;
 use crate::output::print_table;
 use crate::state::CliState;
 use olenro_core::provider::AppType;
-use std::collections::HashMap;
 
 pub async fn list(_app: Option<String>, state: &CliState) -> Result<()> {
     println!("Listing prompts...");

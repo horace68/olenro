@@ -26,7 +26,7 @@ impl PromptService {
         if let Some(parent) = self.db_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let conn = rusqlite::Connection::open(&self.db_path).map_err(|e| AppError::Database(e))?;
+        let conn = rusqlite::Connection::open(&self.db_path).map_err(AppError::Database)?;
 
         // Initialize schema if needed
         let schema = r#"
@@ -41,8 +41,7 @@ impl PromptService {
                 app_type TEXT NOT NULL DEFAULT ''
             );
         "#;
-        conn.execute_batch(schema)
-            .map_err(|e| AppError::Database(e))?;
+        conn.execute_batch(schema).map_err(AppError::Database)?;
 
         let dao = PromptsDao::new(&conn);
         f(&dao)
@@ -117,5 +116,83 @@ impl PromptService {
     pub fn set_prompt_file(&self, app_type: &AppType, content: &str) -> AppResult<()> {
         // Write directly to the file
         prompt_files::write_prompt_file(app_type, content)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serial_test::serial;
+
+    #[test]
+    #[serial]
+    fn prompt_crud_enable_exclusivity_and_file_sync() {
+        let home = tempfile::tempdir().unwrap();
+        std::env::set_var("OLENRO_TEST_HOME", home.path());
+
+        let svc = PromptService::new(home.path().join("prompts.db"));
+        assert!(svc.list_prompts().unwrap().is_empty());
+
+        let p1 = svc
+            .create_prompt(CreatePromptInput {
+                name: "Strict Rust".to_string(),
+                content: "Always run clippy.".to_string(),
+                description: Some("Rust rules".to_string()),
+            })
+            .unwrap();
+        let p2 = svc
+            .create_prompt(CreatePromptInput {
+                name: "Concise Mode".to_string(),
+                content: "Be brief.".to_string(),
+                description: None,
+            })
+            .unwrap();
+
+        assert!(!p1.enabled);
+        assert!(!p2.enabled);
+
+        // Enabling p1 writes ~/.claude/CLAUDE.md and marks p1 enabled.
+        svc.enable_prompt(&p1.id, &AppType::Claude).unwrap();
+        assert!(svc.get_prompt(&p1.id).unwrap().unwrap().enabled);
+        assert_eq!(
+            svc.get_prompt_file(&AppType::Claude).unwrap().as_deref(),
+            Some("Always run clippy.")
+        );
+
+        // Enabling p2 disables p1 and updates the target app's prompt file.
+        svc.enable_prompt(&p2.id, &AppType::OpenCode).unwrap();
+        assert!(!svc.get_prompt(&p1.id).unwrap().unwrap().enabled);
+        assert!(svc.get_prompt(&p2.id).unwrap().unwrap().enabled);
+        let opencode_prompt = home
+            .path()
+            .join(".config")
+            .join("opencode")
+            .join("AGENTS.md");
+        assert_eq!(
+            std::fs::read_to_string(opencode_prompt).unwrap(),
+            "Be brief."
+        );
+
+        // Direct set/get across Gemini & Codex & ClaudeDesktop error check.
+        svc.set_prompt_file(&AppType::Gemini, "Gemini instructions")
+            .unwrap();
+        assert_eq!(
+            svc.get_prompt_file(&AppType::Gemini).unwrap().as_deref(),
+            Some("Gemini instructions")
+        );
+        assert!(svc
+            .set_prompt_file(&AppType::ClaudeDesktop, "nope")
+            .is_err());
+
+        // Update & delete roundtrip.
+        svc.update_prompt(&p1.id, "Updated content").unwrap();
+        assert_eq!(
+            svc.get_prompt(&p1.id).unwrap().unwrap().content,
+            "Updated content"
+        );
+        svc.delete_prompt(&p1.id).unwrap();
+        assert!(svc.get_prompt(&p1.id).unwrap().is_none());
+
+        std::env::remove_var("OLENRO_TEST_HOME");
     }
 }

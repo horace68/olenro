@@ -1,14 +1,10 @@
 //! Proxy module
 //!
-//! Local HTTP proxy server for AI API requests
+//! Local HTTP proxy types, circuit breaker, failover queue, and provider adapters
 
 pub mod circuit_breaker;
 pub mod failover_switch;
-pub mod forwarder;
-pub mod handlers;
 pub mod providers;
-pub mod server;
 pub mod types;
 
-pub use server::ProxyServer;
 pub use types::*;

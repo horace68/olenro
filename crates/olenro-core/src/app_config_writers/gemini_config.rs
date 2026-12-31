@@ -80,7 +80,6 @@ pub fn read_gemini_config() -> AppResult<Option<serde_json::Value>> {
         return Ok(None);
     }
     let content = std::fs::read_to_string(&path)?;
-    let config: serde_json::Value =
-        serde_json::from_str(&content).map_err(|e| AppError::Json(e))?;
+    let config: serde_json::Value = serde_json::from_str(&content).map_err(AppError::Json)?;
     Ok(Some(config))
 }

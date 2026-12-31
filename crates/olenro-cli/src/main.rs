@@ -150,7 +150,7 @@ enum McpCommands {
         name: String,
         #[arg(long)]
         command: String,
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         args: Option<String>,
         #[arg(long)]
         app: Option<String>,
@@ -171,6 +171,7 @@ enum PromptCommands {
         app: Option<String>,
     },
     Set {
+        #[arg(allow_hyphen_values = true)]
         content: String,
         #[arg(long)]
         file: Option<String>,
@@ -371,7 +372,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ProxyCommands::Stop => commands::proxy::stop(&cli_state).await?,
             ProxyCommands::Status => commands::proxy::status(&cli_state).await?,
             ProxyCommands::Takeover { app, action } => {
-                commands::proxy::takeover(&app, &action).await?
+                commands::proxy::takeover(&app, &action, &cli_state).await?
             }
             ProxyCommands::Failover => commands::proxy::failover(&cli_state).await?,
         },

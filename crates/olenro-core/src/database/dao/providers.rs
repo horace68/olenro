@@ -26,7 +26,7 @@ impl<'a> ProvidersDao<'a> {
 
         let providers = stmt
             .query_map([], |row| self.row_to_provider(row))
-            .map_err(|e| AppError::Database(e))?
+            .map_err(AppError::Database)?
             .filter_map(|r| r.ok())
             .collect();
 
@@ -41,9 +41,9 @@ impl<'a> ProvidersDao<'a> {
              FROM providers WHERE id = ?",
         )?;
 
-        let mut rows = stmt.query(params![id]).map_err(|e| AppError::Database(e))?;
+        let mut rows = stmt.query(params![id]).map_err(AppError::Database)?;
 
-        if let Some(row) = rows.next().map_err(|e| AppError::Database(e))? {
+        if let Some(row) = rows.next().map_err(AppError::Database)? {
             Ok(Some(self.row_to_provider(row)?))
         } else {
             Ok(None)
@@ -71,7 +71,7 @@ impl<'a> ProvidersDao<'a> {
                 provider.icon_color,
                 provider.in_failover_queue as i32,
             ],
-        ).map_err(|e| AppError::Database(e))?;
+        ).map_err(AppError::Database)?;
         Ok(())
     }
 
@@ -98,7 +98,7 @@ impl<'a> ProvidersDao<'a> {
                     provider.id,
                 ],
             )
-            .map_err(|e| AppError::Database(e))?;
+            .map_err(AppError::Database)?;
         Ok(())
     }
 
@@ -106,7 +106,7 @@ impl<'a> ProvidersDao<'a> {
     pub fn delete(&self, id: &str) -> AppResult<()> {
         self.conn
             .execute("DELETE FROM providers WHERE id = ?", params![id])
-            .map_err(|e| AppError::Database(e))?;
+            .map_err(AppError::Database)?;
         Ok(())
     }
 
@@ -117,7 +117,7 @@ impl<'a> ProvidersDao<'a> {
             .query_row("SELECT MAX(sort_index) FROM providers", [], |row| {
                 row.get(0)
             })
-            .map_err(|e| AppError::Database(e))?;
+            .map_err(AppError::Database)?;
         Ok(max.unwrap_or(0))
     }
 

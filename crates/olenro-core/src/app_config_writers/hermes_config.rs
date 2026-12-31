@@ -25,9 +25,9 @@ const HERMES_BACKUP_RETAIN_COUNT: usize = 10;
 // Path Functions
 // ============================================================================
 
-/// 获取 Hermes 配置目录（`~/.hermes/`）。
+/// 获取 Hermes 配置目录（默认 `~/.hermes/`，支持 settings 覆盖）。
 pub fn get_hermes_dir() -> PathBuf {
-    get_home_dir().join(".hermes")
+    crate::settings::get_hermes_override_dir().unwrap_or_else(|| get_home_dir().join(".hermes"))
 }
 
 /// 获取 Hermes 配置文件路径（`~/.hermes/config.yaml`）。
@@ -255,6 +255,60 @@ fn write_yaml_section_to_config_locked(
     Ok(HermesWriteOutcome {
         backup_path: backup_path.map(|p| p.display().to_string()),
     })
+}
+
+/// 将 MCP 服务器映射写入 `~/.hermes/config.yaml` 的顶层 `mcp_servers` 段落，
+/// 保留原文件中的注释、其它段落以及既有服务器的 Hermes 扩展字段（如 `timeout`、`tools`、`auth`）。
+pub fn write_mcp_servers_section(
+    servers: &serde_json::Map<String, serde_json::Value>,
+) -> Result<HermesWriteOutcome, AppError> {
+    const HERMES_EXTRA_FIELDS: &[&str] = &[
+        "enabled",
+        "timeout",
+        "connect_timeout",
+        "tools",
+        "sampling",
+        "roots",
+        "auth",
+    ];
+
+    let _guard = hermes_write_lock()
+        .lock()
+        .map_err(|e| AppError::Config(format!("Hermes write lock poisoned: {e}")))?;
+
+    let existing_cfg = read_hermes_config()?;
+    let existing_mcp = existing_cfg
+        .as_mapping()
+        .and_then(|m| m.get(serde_yaml::Value::String("mcp_servers".to_string())))
+        .and_then(|v| serde_json::to_value(v).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+
+    let mut merged_servers = serde_json::Map::new();
+    for (name, new_spec) in servers {
+        let mut entry = serde_json::Map::new();
+        if let Some(existing_entry) = existing_mcp.get(name).and_then(|v| v.as_object()) {
+            for &extra in HERMES_EXTRA_FIELDS {
+                if let Some(val) = existing_entry.get(extra) {
+                    entry.insert(extra.to_string(), val.clone());
+                }
+            }
+        }
+        if let Some(new_obj) = new_spec.as_object() {
+            for (k, v) in new_obj {
+                if HERMES_EXTRA_FIELDS.contains(&k.as_str()) && entry.contains_key(k) {
+                    continue;
+                }
+                entry.insert(k.clone(), v.clone());
+            }
+        }
+        merged_servers.insert(name.clone(), serde_json::Value::Object(entry));
+    }
+
+    let yaml_value = serde_yaml::to_value(serde_json::Value::Object(merged_servers))
+        .map_err(|e| AppError::Config(format!("Failed to convert MCP servers to YAML: {e}")))?;
+
+    write_yaml_section_to_config_locked("mcp_servers", &yaml_value)
 }
 
 // ============================================================================

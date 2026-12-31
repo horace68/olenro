@@ -113,7 +113,7 @@ impl McpApps {
             AppType::ClaudeDesktop | AppType::OpenClaw => {
                 // These apps don't support MCP - use UnsafeCell for interior mutability
                 thread_local! {
-                    static EMPTY_VEC: std::cell::UnsafeCell<Vec<McpServer>> = std::cell::UnsafeCell::new(Vec::new());
+                    static EMPTY_VEC: std::cell::UnsafeCell<Vec<McpServer>> = const { std::cell::UnsafeCell::new(Vec::new()) };
                 }
                 EMPTY_VEC.with(|v| unsafe { &mut *v.get() })
             }

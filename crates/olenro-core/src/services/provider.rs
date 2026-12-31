@@ -30,7 +30,7 @@ impl ProviderService {
         if let Some(parent) = self.db_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let conn = rusqlite::Connection::open(&self.db_path).map_err(|e| AppError::Database(e))?;
+        let conn = rusqlite::Connection::open(&self.db_path).map_err(AppError::Database)?;
 
         // Initialize schema if needed - create tables if they don't exist
         let schema = r#"
@@ -49,12 +49,45 @@ impl ProviderService {
                 icon_color TEXT,
                 in_failover_queue INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
         "#;
-        conn.execute_batch(schema)
-            .map_err(|e| AppError::Database(e))?;
+        conn.execute_batch(schema).map_err(AppError::Database)?;
 
         let dao = ProvidersDao::new(&conn);
         f(&dao)
+    }
+
+    fn set_current_provider_id(&self, app_type: AppType, provider_id: &str) -> AppResult<()> {
+        if let Some(parent) = self.db_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let conn = rusqlite::Connection::open(&self.db_path).map_err(AppError::Database)?;
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+        )
+        .map_err(AppError::Database)?;
+        let key = format!("current_provider_{}", app_type.as_str());
+        crate::database::dao::SettingsDao::new(&conn).set(&key, provider_id)
+    }
+
+    /// Return the most recently switched provider for `app_type`, if recorded and still present.
+    pub fn get_current_provider(&self, app_type: AppType) -> AppResult<Option<Provider>> {
+        if !self.db_path.exists() {
+            return Ok(None);
+        }
+        let conn = rusqlite::Connection::open(&self.db_path).map_err(AppError::Database)?;
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+        )
+        .map_err(AppError::Database)?;
+        let key = format!("current_provider_{}", app_type.as_str());
+        let Some(provider_id) = crate::database::dao::SettingsDao::new(&conn).get(&key)? else {
+            return Ok(None);
+        };
+        self.get_provider(&provider_id)
     }
 
     /// List all providers
@@ -208,81 +241,31 @@ impl ProviderService {
     }
 
     /// Switch to a different provider for an app by writing its endpoint and
-    /// credentials into the target app's live configuration file.
-    ///
-    /// Currently only Claude Code (`~/.claude/settings.json`) is supported for
-    /// CLI/server use; other apps return an explanatory error rather than
-    /// silently doing nothing.
+    /// credentials into the target app's live configuration file, and recording
+    /// the active provider ID in the settings table.
     pub fn switch_provider(&self, provider_id: &str, app_type: AppType) -> AppResult<()> {
         let provider = self
             .get_provider(provider_id)?
             .ok_or_else(|| AppError::Provider(format!("Provider {} not found", provider_id)))?;
 
         match app_type {
-            AppType::Claude => {
-                write_claude_live(&provider)?;
-                log::info!(
-                    "Switched Claude to provider: {} ({})",
-                    provider.name,
-                    provider_id
-                );
-                Ok(())
-            }
-            AppType::ClaudeDesktop => {
-                write_claude_desktop_live(&provider)?;
-                log::info!(
-                    "Switched Claude Desktop to provider: {} ({})",
-                    provider.name,
-                    provider_id
-                );
-                Ok(())
-            }
-            AppType::Gemini => {
-                write_gemini_live(&provider)?;
-                log::info!(
-                    "Switched Gemini to provider: {} ({})",
-                    provider.name,
-                    provider_id
-                );
-                Ok(())
-            }
-            AppType::Codex => {
-                write_codex_live(&provider)?;
-                log::info!(
-                    "Switched Codex to provider: {} ({})",
-                    provider.name,
-                    provider_id
-                );
-                Ok(())
-            }
-            AppType::OpenCode => {
-                write_opencode_live(&provider)?;
-                log::info!(
-                    "Switched OpenCode to provider: {} ({})",
-                    provider.name,
-                    provider_id
-                );
-                Ok(())
-            }
-            AppType::Hermes => {
-                write_hermes_live(&provider)?;
-                log::info!(
-                    "Switched Hermes to provider: {} ({})",
-                    provider.name,
-                    provider_id
-                );
-                Ok(())
-            }
-            AppType::OpenClaw => {
-                write_openclaw_live(&provider)?;
-                log::info!(
-                    "Switched OpenClaw to provider: {} ({})",
-                    provider.name,
-                    provider_id
-                );
-                Ok(())
-            }
+            AppType::Claude => write_claude_live(&provider)?,
+            AppType::ClaudeDesktop => write_claude_desktop_live(&provider)?,
+            AppType::Gemini => write_gemini_live(&provider)?,
+            AppType::Codex => write_codex_live(&provider)?,
+            AppType::OpenCode => write_opencode_live(&provider)?,
+            AppType::Hermes => write_hermes_live(&provider)?,
+            AppType::OpenClaw => write_openclaw_live(&provider)?,
         }
+
+        self.set_current_provider_id(app_type, provider_id)?;
+        log::info!(
+            "Switched {} to provider: {} ({})",
+            app_type.as_str(),
+            provider.name,
+            provider_id
+        );
+        Ok(())
     }
 }
 
@@ -317,7 +300,7 @@ fn write_claude_desktop_live(provider: &Provider) -> AppResult<()> {
 
     // Load existing config or start with a default structure.
     let mut config = if path.exists() {
-        read_claude_desktop_config()?.unwrap_or_else(|| ClaudeDesktopConfig {
+        read_claude_desktop_config()?.unwrap_or(ClaudeDesktopConfig {
             version: 1,
             settings: ClaudeDesktopSettings {
                 base_url: None,
@@ -902,7 +885,7 @@ mod tests {
         assert!(toml.contains("experimental_bearer_token"));
         assert!(toml.contains("c-key"));
 
-        // OpenCode: writes ~/.opencode/config.json under `provider`.
+        // OpenCode: writes ~/.config/opencode/opencode.json under `provider`.
         let oc = svc
             .add_provider(
                 "My OpenCode",
@@ -913,7 +896,8 @@ mod tests {
             .unwrap();
         svc.switch_provider(&oc.id, AppType::OpenCode).unwrap();
         let json: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(home.join(".opencode").join("config.json")).unwrap(),
+            &std::fs::read_to_string(home.join(".config").join("opencode").join("opencode.json"))
+                .unwrap(),
         )
         .unwrap();
         assert_eq!(json["provider"]["api_key"].as_str(), Some("o-key"));
@@ -971,6 +955,22 @@ mod tests {
             std::fs::read_to_string(home.join(".openclaw").join("openclaw.json")).unwrap();
         let oc_json: serde_json::Value = json5::from_str(&oc_text).unwrap();
         assert!(oc_json["models"]["providers"]["my-openclaw"].is_object());
+
+        // Active provider per app is persisted and cleared when the provider is deleted.
+        assert_eq!(
+            svc.get_current_provider(AppType::Gemini)
+                .unwrap()
+                .map(|p| p.id),
+            Some(gemini.id.clone())
+        );
+        assert_eq!(
+            svc.get_current_provider(AppType::OpenCode)
+                .unwrap()
+                .map(|p| p.id),
+            Some(oc.id.clone())
+        );
+        svc.delete_provider(&gemini.id).unwrap();
+        assert!(svc.get_current_provider(AppType::Gemini).unwrap().is_none());
 
         std::env::remove_var("OLENRO_TEST_HOME");
         let _ = std::fs::remove_dir_all(&home);

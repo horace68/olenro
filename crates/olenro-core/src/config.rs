@@ -48,8 +48,9 @@ pub fn get_claude_config_dir() -> PathBuf {
 
 /// 获取用户设置的 Claude 配置目录覆盖（如果有）
 fn get_claude_override_dir() -> Option<PathBuf> {
-    // TODO: 从 settings.json 读取自定义目录设置
-    // For now, check OLENRO_CLAUDE_DIR env var
+    if let Some(dir) = crate::settings::get_claude_override_dir() {
+        return Some(dir);
+    }
     std::env::var("OLENRO_CLAUDE_DIR")
         .ok()
         .filter(|s| !s.is_empty())
@@ -303,16 +304,16 @@ pub fn write_json_file<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
     // 确保目录存在
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| {
-            AppError::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                format!("创建目录失败 {}: {e}", parent.display()),
-            ))
+            AppError::Io(std::io::Error::other(format!(
+                "创建目录失败 {}: {e}",
+                parent.display()
+            )))
         })?;
     }
 
-    let value = serde_json::to_value(data).map_err(|e| AppError::Json(e))?;
+    let value = serde_json::to_value(data).map_err(AppError::Json)?;
     let sorted_value = sort_json_keys(&value);
-    let json = serde_json::to_string_pretty(&sorted_value).map_err(|e| AppError::Json(e))?;
+    let json = serde_json::to_string_pretty(&sorted_value).map_err(AppError::Json)?;
     atomic_write(path, json.as_bytes())
 }
 
@@ -320,10 +321,10 @@ pub fn write_json_file<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
 pub fn write_text_file(path: &Path, data: &str) -> AppResult<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| {
-            AppError::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                format!("创建目录失败 {}: {e}", parent.display()),
-            ))
+            AppError::Io(std::io::Error::other(format!(
+                "创建目录失败 {}: {e}",
+                parent.display()
+            )))
         })?;
     }
     atomic_write(path, data.as_bytes())
@@ -333,10 +334,10 @@ pub fn write_text_file(path: &Path, data: &str) -> AppResult<()> {
 pub fn atomic_write(path: &Path, data: &[u8]) -> AppResult<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| {
-            AppError::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                format!("创建目录失败 {}: {e}", parent.display()),
-            ))
+            AppError::Io(std::io::Error::other(format!(
+                "创建目录失败 {}: {e}",
+                parent.display()
+            )))
         })?;
     }
 
@@ -356,9 +357,9 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> AppResult<()> {
     tmp.push(format!("{file_name}.tmp.{ts}"));
 
     {
-        let mut f = fs::File::create(&tmp).map_err(|e| AppError::Io(e))?;
-        f.write_all(data).map_err(|e| AppError::Io(e))?;
-        f.flush().map_err(|e| AppError::Io(e))?;
+        let mut f = fs::File::create(&tmp).map_err(AppError::Io)?;
+        f.write_all(data).map_err(AppError::Io)?;
+        f.flush().map_err(AppError::Io)?;
     }
 
     #[cfg(unix)]
@@ -381,21 +382,21 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> AppResult<()> {
 
     #[cfg(not(windows))]
     {
-        fs::rename(&tmp, path).map_err(|e| AppError::Io(e))?;
+        fs::rename(&tmp, path).map_err(AppError::Io)?;
     }
     Ok(())
 }
 
 /// 复制文件
 pub fn copy_file(from: &Path, to: &Path) -> AppResult<()> {
-    fs::copy(from, to).map_err(|e| AppError::Io(e))?;
+    fs::copy(from, to).map_err(AppError::Io)?;
     Ok(())
 }
 
 /// 删除文件
 pub fn delete_file(path: &Path) -> AppResult<()> {
     if path.exists() {
-        fs::remove_file(path).map_err(|e| AppError::Io(e))?;
+        fs::remove_file(path).map_err(AppError::Io)?;
     }
     Ok(())
 }

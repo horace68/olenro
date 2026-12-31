@@ -41,7 +41,7 @@ pub fn read_codex_auth() -> AppResult<Value> {
         return Ok(serde_json::json!({}));
     }
     let content = std::fs::read_to_string(&path)?;
-    let auth: Value = serde_json::from_str(&content).map_err(|e| AppError::Json(e))?;
+    let auth: Value = serde_json::from_str(&content).map_err(AppError::Json)?;
     Ok(auth)
 }
 

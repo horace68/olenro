@@ -66,6 +66,12 @@ impl ProxyService {
         self.db_path = Some(db_path);
     }
 
+    /// Update the listening address and port before starting the proxy.
+    pub fn set_listen_addr(&mut self, address: impl Into<String>, port: u16) {
+        self.config.address = address.into();
+        self.config.port = port;
+    }
+
     /// The upstream provider resolved at the last successful `start()`, if any.
     pub fn resolved_target(&self) -> Option<&ActiveTarget> {
         self.resolved_target.as_ref()

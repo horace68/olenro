@@ -127,12 +127,11 @@ async fn run_push(state: State<'_, AppState>, force: bool) -> Result<Value, Stri
 
     let result = git_sync_service::run_with_sync_lock(async move {
         tauri::async_runtime::spawn_blocking(move || {
-            let outcome = if force {
+            if force {
                 git_sync_service::force_push(&db, &mut settings)
             } else {
                 git_sync_service::push(&db, &mut settings)
-            };
-            outcome
+            }
         })
         .await
         .map_err(|e| AppError::Config(e.to_string()))?

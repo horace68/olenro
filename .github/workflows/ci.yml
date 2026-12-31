@@ -116,6 +116,9 @@ jobs:
       - name: Build olenro-cli
         run: cargo build -p olenro-cli
 
+      - name: Run tests on olenro-cli
+        run: cargo test -p olenro-cli
+
   backend:
     name: Backend Checks (Tauri)
     runs-on: ubuntu-22.04
@@ -145,15 +148,15 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            src-tauri/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+            target
+          key: ${{ runner.os }}-cargo-tauri-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
 
       - name: Create frontend dist placeholder
         run: mkdir -p dist
 
       - name: Check Rust formatting
-        run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
+        run: cargo fmt --check
 
       - name: Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
