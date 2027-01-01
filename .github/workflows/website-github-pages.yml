@@ -35,7 +35,7 @@ jobs:
 
       - name: Configure GitHub Pages
         id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
         # Don't fail push/release runs with a red X if GitHub Pages hasn't been
         # switched to "Source: GitHub Actions" in repository settings yet.
         continue-on-error: ${{ github.event_name != 'workflow_dispatch' }}
