@@ -244,7 +244,7 @@ command = "say"
 }
 
 #[test]
-fn provider_service_switch_codex_preserves_live_model_provider_id_for_history() {
+fn provider_service_switch_codex_preserves_explicit_template_provider_id() {
     let _guard = test_mutex().lock().expect("acquire test mutex");
     reset_test_fs();
     let _home = ensure_test_home();
@@ -313,8 +313,8 @@ requires_openai_auth = true
 
     assert_eq!(
         parsed.get("model_provider").and_then(|v| v.as_str()),
-        Some("custom"),
-        "live Codex third-party model_provider should use the Olenro history bucket"
+        Some("aihubmix"),
+        "switching should preserve the selected template id without running startup migration"
     );
 
     let model_providers = parsed
@@ -322,16 +322,16 @@ requires_openai_auth = true
         .and_then(|v| v.as_table())
         .expect("model_providers table exists");
     assert!(
-        model_providers.get("aihubmix").is_none(),
-        "target provider-specific id should be rewritten in live config"
+        model_providers.get("custom").is_none(),
+        "switching should not create a second provider table"
     );
     assert_eq!(
         model_providers
-            .get("custom")
+            .get("aihubmix")
             .and_then(|v| v.get("base_url"))
             .and_then(|v| v.as_str()),
         Some("https://aihubmix.example/v1"),
-        "stable provider id should point at the newly selected supplier endpoint"
+        "selected provider id should point at the newly selected supplier endpoint"
     );
 
     let providers = state
@@ -377,15 +377,16 @@ requires_openai_auth = true
     write_codex_live_atomic(&live_auth, Some(legacy_config))
         .expect("seed existing Codex OAuth live config");
 
+    // Current presets already use the shared history bucket before switching.
     let bridge_provider = Provider::with_id(
         "bridge-provider".to_string(),
         "Bridge Provider".to_string(),
         json!({
             "auth": {"OPENAI_API_KEY": "bridge-key"},
-            "config": r#"model_provider = "aihubmix"
+            "config": r#"model_provider = "custom"
 model = "gpt-5.4"
 
-[model_providers.aihubmix]
+[model_providers.custom]
 name = "AiHubMix"
 base_url = "https://aihubmix.example/v1"
 wire_api = "responses"
