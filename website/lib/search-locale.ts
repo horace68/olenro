@@ -1,20 +1,45 @@
-/**
- * Maps an i18n locale to an Orama-supported tokenizer language.
- *
- * Orama only ships a fixed set of languages (english, german, …) — zh/ja are
- * not among them. Both the static index (server, app/api/search) and the
- * browser-side Orama instances (client, components/search-dialog) MUST use the
- * same mapping, or the client throws LANGUAGE_NOT_SUPPORTED when loading the
- * index and search silently returns nothing.
- */
-export const ORAMA_LANGUAGE: Record<string, string> = {
-  en: 'english',
-  de: 'german',
-  // No CJK tokenizer wired yet — fall back to english so the index loads.
-  zh: 'english',
-  ja: 'english',
-};
+import { create } from '@orama/orama';
+import { tokenizer } from '@orama/orama/components';
 
-export function oramaLanguage(locale?: string): string {
-  return (locale && ORAMA_LANGUAGE[locale]) || 'english';
+// Use the same tokenizer when building the index and querying it in the browser.
+// Orama's default English splitter discards Chinese and Japanese characters.
+export function searchTokenizer(locale?: string) {
+  const base = tokenizer.createTokenizer();
+  if (locale !== 'zh' && locale !== 'ja') return base;
+
+  const words = new Intl.Segmenter(locale, { granularity: 'word' });
+  const english = base.tokenize.bind(base);
+  base.tokenize = (raw, language, prop, withCache) => {
+    const tokens = new Set(english(raw, language, prop, withCache));
+    if (typeof raw === 'string') {
+      for (const { segment, isWordLike } of words.segment(raw)) {
+        if (
+          isWordLike &&
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(
+            segment,
+          )
+        ) {
+          tokens.add(segment);
+        }
+      }
+    }
+    return [...tokens];
+  };
+  return base;
 }
+
+function initSearchDB(locale?: string) {
+  return create({
+    schema: { _: 'string' },
+    components: { tokenizer: searchTokenizer(locale) },
+  });
+}
+
+// Limit repeated snippets so common terms don't crowd out other matching pages.
+export const staticSearchOptions = {
+  initOrama: initSearchDB,
+  search: {
+    groupBy: { properties: ['page_id'], maxResult: 2 },
+    threshold: 0,
+  },
+};

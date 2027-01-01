@@ -1,6 +1,5 @@
 'use client';
 
-import { create } from '@orama/orama';
 import { useDocsSearch } from 'fumadocs-core/search/client';
 import {
   SearchDialog,
@@ -15,24 +14,14 @@ import {
   type SharedProps,
 } from 'fumadocs-ui/components/dialog/search';
 import { useI18n } from 'fumadocs-ui/contexts/i18n';
-import { oramaLanguage } from '@/lib/search-locale';
+import { staticSearchOptions } from '@/lib/search-locale';
 import { withBasePath } from '@/lib/site-config';
 
 /** Locales that have their own bucket in `/api/search`. Keep in sync with
  *  `app/api/search/route.ts` — anything not listed here falls back to `en`. */
 const INDEXED_LOCALES = new Set(['en', 'zh', 'ja']);
 
-/**
- * Static search dialog with a locale-aware `initOrama`.
- *
- * The default Fumadocs static client rebuilds each per-locale Orama DB with
- * `create({ language: locale })`. Orama rejects `zh`/`ja`, so the whole search
- * fails silently. Here we map the locale to a supported tokenizer (matching the
- * server index in app/api/search), so the index loads and search works.
- *
- * Locales not in `INDEXED_LOCALES` (currently just `de`, which uses English
- * docs content) search the English bucket so users still get hits.
- */
+// German documentation uses the English search index.
 export default function OlenroSearchDialog(props: SharedProps) {
   const { locale } = useI18n();
   const indexedLocale = INDEXED_LOCALES.has(locale ?? '') ? locale : 'en';
@@ -40,8 +29,7 @@ export default function OlenroSearchDialog(props: SharedProps) {
     type: 'static',
     from: withBasePath('/api/search'),
     locale: indexedLocale,
-    initOrama: (loc) =>
-      create({ schema: { _: 'string' }, language: oramaLanguage(loc) }),
+    ...staticSearchOptions,
   });
 
   return (

@@ -1,11 +1,11 @@
 import { source } from '@/lib/source';
 import { createFromSource } from 'fumadocs-core/search/server';
 import { docLocales } from '@/lib/i18n';
-import { ORAMA_LANGUAGE } from '@/lib/search-locale';
+import { searchTokenizer } from '@/lib/search-locale';
 
 // Static search index for the exported site. The client (a custom SearchDialog)
 // fetches this at /api/search and rebuilds Orama in the browser using the SAME
-// language mapping (see lib/search-locale.ts).
+// tokenizer (see lib/search-locale.ts).
 //
 // `de` is intentionally omitted from BOTH the page list and the i18n config:
 // German docs fall back to English content (see `fallbackLanguage` in
@@ -48,8 +48,8 @@ const filteredSource = new Proxy(source, {
 
 export const { staticGET: GET } = createFromSource(filteredSource, {
   localeMap: {
-    en: { language: ORAMA_LANGUAGE.en },
-    zh: { language: ORAMA_LANGUAGE.zh },
-    ja: { language: ORAMA_LANGUAGE.ja },
+    en: { tokenizer: searchTokenizer('en') },
+    zh: { tokenizer: searchTokenizer('zh') },
+    ja: { tokenizer: searchTokenizer('ja') },
   },
 });
